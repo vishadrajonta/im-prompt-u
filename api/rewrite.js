@@ -7,12 +7,6 @@ import { checkNumbers } from '../lib/check-numbers.js';
 import { notesBlock, notesText } from '../lib/prompt-files.js';
 import { stripNotes } from '../lib/strip-notes.js';
 
-const basicSchema = {
-  type: 'object',
-  properties: { prompt: { type: 'string' } },
-  required: ['prompt'],
-};
-
 function notesSchema(tier, withOpen) {
   const properties = {
     prompt: { type: 'string' },
@@ -45,7 +39,7 @@ export default async function handler(req, res) {
   const problem = checkRequest(req);
   if (problem) return res.status(problem.status).json({ error: problem.error });
 
-  const { prompt, tier = 'basic', answers = [] } = req.body;
+  const { prompt, tier = 'standard', answers = [] } = req.body;
   const notes = notesBlock();
   const clean = (text) => stripNotes(text, notesText());
   const start = Date.now();
@@ -57,16 +51,10 @@ export default async function handler(req, res) {
       return res.status(200).json({ prompt: clean(data.prompt), added: data.added, open: data.open, invented, model: MAIN_MODEL, ms: Date.now() - start, tokens });
     }
 
-    if (tier === 'standard') {
-      const system = [readText('prompts', 'standard-rewrite.md'), notes, sectionsText('standard')].join('\n\n');
-      const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt, answers), schema: notesSchema('standard', false), maxTokens: 8000 });
-      return res.status(200).json({ prompt: clean(data.prompt), added: data.added, model: FAST_MODEL, ms: Date.now() - start });
-    }
-
-    // Basic
-    const system = readText('prompts', 'basic.md') + '\n\n' + notes;
-    const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt), schema: basicSchema, maxTokens: 8000 });
-    return res.status(200).json({ prompt: clean(data.prompt), model: FAST_MODEL, ms: Date.now() - start });
+    // Standard
+    const system = [readText('prompts', 'standard-rewrite.md'), notes, sectionsText('standard')].join('\n\n');
+    const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt, answers), schema: notesSchema('standard', false), maxTokens: 8000 });
+    return res.status(200).json({ prompt: clean(data.prompt), added: data.added, model: FAST_MODEL, ms: Date.now() - start });
   } catch (err) {
     if (err.name === 'TimeoutError') return res.status(504).json({ error: 'Grok took too long to build the spec. Try again.' });
     // no retry, and never log the prompt or the key

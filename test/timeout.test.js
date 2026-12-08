@@ -28,11 +28,11 @@ test('slow Pro spec gives 504 with a friendly message, limit 120 s', async () =>
   assert.equal(seen.timeoutMs, 120000);
 });
 
-test('Basic and Standard have no time limit', async () => {
+test('Standard has no time limit', async () => {
   let seen;
   xai.chat = async (args) => { seen = args; return { data: { prompt: 'x', questions: [], covered: [] }, tokens: 1 }; };
   await questions(fakeReq({ prompt: 'x', tier: 'standard' }), fakeRes());
   assert.equal(seen.timeoutMs, undefined);
-  await rewrite(fakeReq({ prompt: 'x', tier: 'basic' }), fakeRes());
+  await rewrite(fakeReq({ prompt: 'x', tier: 'standard' }), fakeRes());
   assert.equal(seen.timeoutMs, undefined);
 });

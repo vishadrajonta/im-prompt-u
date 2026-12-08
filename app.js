@@ -72,7 +72,7 @@ let current = null; // { tier, original, improved, recordId }
 
 function showResult(original, data, meta) {
   resultText = data.prompt;
-  current = { tier: data.open ? 'pro' : data.added ? 'standard' : 'basic', original, improved: data.prompt, recordId: null };
+  current = { tier: Array.isArray(data.open) ? 'pro' : 'standard', original, improved: data.prompt, recordId: null };
   $('test-box').hidden = true;
   const output = $('output');
   const pro = Array.isArray(data.open); // only Pro results have open gaps
@@ -106,9 +106,9 @@ function tag(text) {
   return Object.assign(document.createElement('span'), { className: 'tag', textContent: text });
 }
 
-// ---- tier switch: Basic | Standard | Pro ----
+// ---- tier switch: Standard | Pro ----
 let tier = localStorage.getItem('pi.tier');
-if (!['basic', 'standard', 'pro'].includes(tier)) tier = 'basic';
+if (!['standard', 'pro'].includes(tier)) tier = 'standard'; // any other saved value, like the old "basic", becomes Standard
 const tierButtons = document.querySelectorAll('.tier');
 
 function setTier(next) {
@@ -246,16 +246,12 @@ async function improve() {
   $('questions').hidden = true;
   setBusy(improveBtn, 'Improving…', 'Improve', true);
   try {
-    if (tier === 'basic') {
-      const data = await callApi('/api/rewrite', { prompt, tier: 'basic' });
-      showResult(prompt, data, `${data.seconds.toFixed(1)} s`);
-    } else {
-      $('result').hidden = true;
-      const data = await withTimer(improveBtn, 'Improving…', tier === 'pro', () => callApi('/api/questions', { prompt, tier }));
-      run = { prompt, tier, questions: data.questions, covered: data.covered || [], picks: {}, questionSeconds: data.seconds };
-      if (shouldBuildNow(run.questions)) await build();
-      else renderQuestions();
-    }
+    // Standard and Pro both start with questions
+    $('result').hidden = true;
+    const data = await withTimer(improveBtn, 'Improving…', tier === 'pro', () => callApi('/api/questions', { prompt, tier }));
+    run = { prompt, tier, questions: data.questions, covered: data.covered || [], picks: {}, questionSeconds: data.seconds };
+    if (shouldBuildNow(run.questions)) await build();
+    else renderQuestions();
   } catch (err) {
     showError(err.message);
   } finally {
@@ -356,7 +352,6 @@ async function runTest() {
 
 function choose(choice, button) {
   const result = testResult(choice, current.improvedA);
-  // a Basic run makes a record only when the user runs a test
   if (!current.recordId) current.recordId = saveRecord({ tier: current.tier, covered: [], asked: [], answered: [] });
   saveRecords(loadRecords().map((r) => (r.date === current.recordId ? { ...r, test: result } : r)));
 

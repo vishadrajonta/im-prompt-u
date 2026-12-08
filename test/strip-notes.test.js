@@ -34,11 +34,11 @@ test('the notes block wraps notes.md in labeled tags with the warning', () => {
   assert.ok(block.indexOf('<prompting_notes>') < block.indexOf('A good prompt'));
 });
 
-test('api/rewrite.js strips leaked notes in Basic, Standard and Pro', async () => {
+test('api/rewrite.js strips leaked notes in Standard and Pro', async () => {
   const { fakeReq, fakeRes } = await import('./helpers.js');
   const { xai } = await import('../lib/xai.js');
   const { default: handler } = await import('../api/rewrite.js');
-  for (const tier of ['basic', 'standard', 'pro']) {
+  for (const tier of ['standard', 'pro']) {
     let system;
     xai.chat = async (args) => { system = args.system; return { data: { prompt: `${cover} ${leaked}`, added: [], open: [] }, tokens: 1 }; };
     const res = fakeRes();

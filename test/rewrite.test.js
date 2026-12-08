@@ -11,26 +11,26 @@ xai.chat = async () => { calls++; return { data: { prompt: 'Better prompt.' }, t
 test('no passcode gives 401 and does not call xAI', async () => {
   calls = 0;
   const res = fakeRes();
-  await handler(fakeReq({ prompt: 'hi', tier: 'basic' }, null), res);
+  await handler(fakeReq({ prompt: 'hi', tier: 'standard' }, null), res);
   assert.equal(res.statusCode, 401);
   assert.equal(calls, 0);
 });
 
 test('an empty prompt gives 400', async () => {
   const res = fakeRes();
-  await handler(fakeReq({ prompt: '   ', tier: 'basic' }), res);
+  await handler(fakeReq({ prompt: '   ', tier: 'standard' }), res);
   assert.equal(res.statusCode, 400);
 });
 
 test('a 20,001-character prompt gives 400', async () => {
   const res = fakeRes();
-  await handler(fakeReq({ prompt: 'a'.repeat(20001), tier: 'basic' }), res);
+  await handler(fakeReq({ prompt: 'a'.repeat(20001), tier: 'standard' }), res);
   assert.equal(res.statusCode, 400);
 });
 
 test('a good request returns prompt, model and ms', async () => {
   const res = fakeRes();
-  await handler(fakeReq({ prompt: 'write a leter', tier: 'basic' }), res);
+  await handler(fakeReq({ prompt: 'write a leter', tier: 'standard' }), res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.prompt, 'Better prompt.');
   assert.equal(typeof res.body.model, 'string');
@@ -41,7 +41,7 @@ test('an xAI failure gives 502', async () => {
   const saved = xai.chat;
   xai.chat = async () => { throw new Error('down'); };
   const res = fakeRes();
-  await handler(fakeReq({ prompt: 'hello', tier: 'basic' }), res);
+  await handler(fakeReq({ prompt: 'hello', tier: 'standard' }), res);
   xai.chat = saved;
   assert.equal(res.statusCode, 502);
 });
