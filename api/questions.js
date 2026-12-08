@@ -26,8 +26,9 @@ function schemaFor(tier) {
           required: ['section', 'question', 'options'],
         },
       },
+      covered: { type: 'array', items: { type: 'string', enum: Object.keys(sectionsFor(tier)) } },
     },
-    required: ['questions'],
+    required: ['questions', 'covered'],
   };
 }
 
@@ -52,7 +53,9 @@ export default async function handler(req, res) {
   const start = Date.now();
   try {
     const { data } = await xai.chat({ model, system, user: userMessage(req.body.prompt), schema: schemaFor(tier), maxTokens });
-    return res.status(200).json({ questions: cleanQuestions(data.questions, tier), ms: Date.now() - start });
+    const sections = sectionsFor(tier);
+    const covered = [...new Set(data.covered || [])].filter((id) => id in sections);
+    return res.status(200).json({ questions: cleanQuestions(data.questions, tier), covered, ms: Date.now() - start });
   } catch {
     return res.status(502).json({ error: 'Grok did not answer. Try again.' });
   }

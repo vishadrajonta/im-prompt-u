@@ -1,4 +1,5 @@
 import { diffWords } from './diff.js';
+import { improvedIsA, addRecord, sectionCounts, tierResults, testResult } from './stats.js';
 import { shouldBuildNow, answersToSend, proAnswersToSend, groupBySection } from './logic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,11 +68,16 @@ function showDiff(before, after) {
   }
 }
 
+let current = null; // { tier, original, improved, recordId }
+
 function showResult(original, data, meta) {
   resultText = data.prompt;
+  current = { tier: data.open ? 'pro' : data.added ? 'standard' : 'basic', original, improved: data.prompt, recordId: null };
+  $('test-box').hidden = true;
   const output = $('output');
   const pro = Array.isArray(data.open); // only Pro results have open gaps
   output.classList.toggle('spec', pro);
+  $('result-title').textContent = pro ? 'Spec' : 'Improved prompt';
   if (pro) output.textContent = data.prompt; // no diff marks for Pro
   else showDiff(original, data.prompt);
   $('meta').textContent = meta;
@@ -101,7 +107,8 @@ function tag(text) {
 }
 
 // ---- tier switch: Basic | Standard | Pro ----
-let tier = localStorage.getItem('pi.tier') || 'basic';
+let tier = localStorage.getItem('pi.tier');
+if (!['basic', 'standard', 'pro'].includes(tier)) tier = 'basic';
 const tierButtons = document.querySelectorAll('.tier');
 
 function setTier(next) {
@@ -242,7 +249,7 @@ async function improve() {
     } else {
       $('result').hidden = true;
       const data = await withTimer(improveBtn, 'Improving…', tier === 'pro', () => callApi('/api/questions', { prompt, tier }));
-      run = { prompt, tier, questions: data.questions, picks: {}, questionSeconds: data.seconds };
+      run = { prompt, tier, questions: data.questions, covered: data.covered || [], picks: {}, questionSeconds: data.seconds };
       if (shouldBuildNow(run.questions)) await build();
       else renderQuestions();
     }
@@ -265,6 +272,12 @@ async function build() {
     let meta = `Questions ${run.questionSeconds.toFixed(1)} s · Build ${data.seconds.toFixed(1)} s`;
     if (pro) meta += ` · ${data.tokens.toLocaleString('en-US')} tokens`;
     showResult(run.prompt, data, meta);
+    current.recordId = saveRecord({
+      tier: run.tier,
+      covered: run.covered,
+      asked: run.questions.map((q) => q.section),
+      answered: answers.map((a) => a.section),
+    });
   } catch (err) {
     showError(err.message);
   } finally {
@@ -296,4 +309,86 @@ $('copy').addEventListener('click', async () => {
   await navigator.clipboard.writeText(resultText);
   $('copy').textContent = 'Copied';
   setTimeout(() => ($('copy').textContent = 'Copy'), 1200);
+});
+
+// ---- records (localStorage, last 500) ----
+const loadRecords = () => JSON.parse(localStorage.getItem('pi.records') || '[]');
+const saveRecords = (records) => localStorage.setItem('pi.records', JSON.stringify(records));
+
+function saveRecord(fields) {
+  const record = { date: new Date().toISOString(), test: null, ...fields };
+  saveRecords(addRecord(loadRecords(), record));
+  return record.date;
+}
+
+// ---- side-by-side test ----
+async function runTest() {
+  if (!current) return;
+  const improvedA = improvedIsA();
+  const [a, b] = improvedA ? [current.improved, current.original] : [current.original, current.improved];
+  current.improvedA = improvedA;
+
+  $('test-box').hidden = false;
+  $('test').disabled = true;
+  $('test-status').textContent = 'Running both prompts…';
+  for (const side of ['a', 'b']) { $(`out-${side}`).textContent = ''; $(`meta-${side}`).textContent = ''; $(`label-${side}`).textContent = ''; }
+  document.querySelectorAll('#choices button').forEach((btn) => { btn.disabled = true; btn.classList.remove('on'); });
+
+  try {
+    // two requests at the same time
+    const [ra, rb] = await Promise.all([callApi('/api/run', { prompt: a }), callApi('/api/run', { prompt: b })]);
+    for (const [side, r] of [['a', ra], ['b', rb]]) {
+      $(`out-${side}`).textContent = r.output;
+      $(`meta-${side}`).textContent = `${(r.ms / 1000).toFixed(1)} s · ${r.tokens.toLocaleString('en-US')} tokens`;
+    }
+    $('test-status').textContent = 'Which output is better?';
+    document.querySelectorAll('#choices button').forEach((btn) => (btn.disabled = false));
+  } catch (err) {
+    $('test-status').textContent = '';
+    showError(err.message);
+  } finally {
+    $('test').disabled = false;
+  }
+}
+
+function choose(choice, button) {
+  const result = testResult(choice, current.improvedA);
+  // a Basic run makes a record only when the user runs a test
+  if (!current.recordId) current.recordId = saveRecord({ tier: current.tier, covered: [], asked: [], answered: [] });
+  saveRecords(loadRecords().map((r) => (r.date === current.recordId ? { ...r, test: result } : r)));
+
+  // reveal which output came from which prompt
+  $('label-a').textContent = current.improvedA ? 'Improved prompt' : 'Original prompt';
+  $('label-b').textContent = current.improvedA ? 'Original prompt' : 'Improved prompt';
+  $('test-status').textContent = { won: 'The improved prompt won.', lost: 'The original prompt won.', same: 'About the same.' }[result];
+  document.querySelectorAll('#choices button').forEach((btn) => { btn.disabled = true; btn.classList.toggle('on', btn === button); });
+}
+
+$('test').addEventListener('click', runTest);
+document.querySelectorAll('#choices button').forEach((btn) => btn.addEventListener('click', () => choose(btn.dataset.choice, btn)));
+
+// ---- "Your prompting" panel ----
+$('open-stats').addEventListener('click', () => {
+  const records = loadRecords();
+  $('section-stats').replaceChildren(...sectionCounts(records, Object.keys(SECTION_NAMES)).map((c) => {
+    const li = document.createElement('li');
+    li.append(Object.assign(document.createElement('span'), { textContent: c.section }),
+      Object.assign(document.createElement('span'), { textContent: `${c.last} of ${c.lastOf} (before: ${c.before} of ${c.beforeOf})` }));
+    return li;
+  }));
+  const results = tierResults(records);
+  $('tier-stats').replaceChildren(...Object.entries(results).map(([tierName, r]) => {
+    const li = document.createElement('li');
+    li.append(Object.assign(document.createElement('span'), { textContent: tierName }),
+      Object.assign(document.createElement('span'), { textContent: `won ${r.won}, lost ${r.lost}, same ${r.same}` }));
+    return li;
+  }));
+  $('stats-dialog').showModal();
+});
+
+$('export').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(loadRecords(), null, 2)], { type: 'application/json' });
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'prompt-improver-records.json' });
+  link.click();
+  URL.revokeObjectURL(link.href);
 });

@@ -7,3 +7,4 @@
 5. Make each question specific to this prompt. Bad: "Who is your audience?" Good: "Is this cover letter for a newsroom or a tech company?" These examples show the form only. Do not copy them.
 6. Give 2–4 short options for each question. The options are likely answers. They do not push the user to one answer. Do not add an "Other" option: the page has one.
 7. Give each question one section id from the list below.
+8. In "covered", list the section ids that the prompt already covers.

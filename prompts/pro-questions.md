@@ -9,3 +9,4 @@
 7. Ask how to check that the work is correct: tests that the model runs, and checks that the user does.
 8. Give options only when the likely answers are few (at most 5). Otherwise give an empty options list. Do not add an "Other" option: the page has a text field.
 9. Give each question one section id from the list below.
+10. In "covered", list the section ids that the prompt already covers.

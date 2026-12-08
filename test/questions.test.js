@@ -39,3 +39,10 @@ test('the same passcode and length checks as P1', async () => {
   await handler(fakeReq({ prompt: 'a'.repeat(20001), tier: 'standard' }), res2);
   assert.equal(res2.statusCode, 400);
 });
+
+test('covered lists only known section ids', async () => {
+  xai.chat = async () => ({ data: { questions: [], covered: ['goal', 'mood', 'format', 'goal'] }, tokens: 1 });
+  const res = fakeRes();
+  await handler(fakeReq({ prompt: 'x', tier: 'standard' }), res);
+  assert.deepEqual(res.body.covered, ['goal', 'format']);
+});

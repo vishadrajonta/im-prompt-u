@@ -35,6 +35,8 @@ The tests replace `lib/xai.js` with a fake, so they never call xAI.
 - `diff.js`: word-level diff, no page code
 - `logic.js`: page logic with no DOM code (which answers to send, Pro groups)
 - `api/rewrite.js`: Basic, Standard and Pro rewrites
+- `api/run.js`: side-by-side test, sends one prompt to the main model with no system message
+- `stats.js`: test order and teaching stats, no page code
 - `api/questions.js`: Standard questions (fast model, up to 3) and the Pro interview (main model, up to 10)
 - `lib/xai.js`: the only code that calls xAI
 - `lib/config.js`: `FAST_MODEL` and `MAIN_MODEL`

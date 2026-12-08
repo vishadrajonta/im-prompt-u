@@ -15,6 +15,7 @@
         <h1>Prompt Improver</h1>
         <p class="tagline">Paste a rough prompt. Get a clearer one back.</p>
       </div>
+      <button id="open-stats" class="ghost stats-link">Your prompting</button>
     </div>
   </header>
 
@@ -49,8 +50,9 @@
 
     <section id="result" class="card result" hidden>
       <div class="result-head">
-        <span class="label">Improved prompt</span>
+        <span class="label" id="result-title">Improved prompt</span>
         <span id="meta" class="meta"></span>
+        <button id="test" class="ghost">Test</button>
         <button id="copy" class="ghost">Copy</button>
       </div>
       <div id="output" class="output"></div>
@@ -61,7 +63,38 @@
         <ul id="open"></ul>
       </div>
     </section>
+
+    <section id="test-box" class="card" hidden>
+      <div class="result-head">
+        <span class="label">Side-by-side test</span>
+        <span class="meta">Tested with Grok. Your target model can give different results.</span>
+      </div>
+      <p id="test-status" class="meta-line"></p>
+      <div class="pair">
+        <div class="side"><div class="side-head"><b>A</b><span id="label-a" class="reveal"></span><span id="meta-a" class="meta"></span></div><div id="out-a" class="side-out"></div></div>
+        <div class="side"><div class="side-head"><b>B</b><span id="label-b" class="reveal"></span><span id="meta-b" class="meta"></span></div><div id="out-b" class="side-out"></div></div>
+      </div>
+      <div id="choices" class="choices">
+        <button class="ghost" data-choice="A">A is better</button>
+        <button class="ghost" data-choice="B">B is better</button>
+        <button class="ghost" data-choice="same">About the same</button>
+      </div>
+    </section>
   </main>
+
+  <dialog id="stats-dialog" class="stats">
+    <form method="dialog">
+      <h2>Your prompting</h2>
+      <p>Sections your prompts already covered, last 10 Standard and Pro runs (the 10 before in brackets).</p>
+      <ul id="section-stats" class="stat-list"></ul>
+      <h3>Side-by-side tests</h3>
+      <ul id="tier-stats" class="stat-list"></ul>
+      <div class="actions">
+        <button type="button" id="export" class="ghost">Export</button>
+        <button class="primary">Close</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="passcode-dialog">
     <form method="dialog" id="passcode-form">
