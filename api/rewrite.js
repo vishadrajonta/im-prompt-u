@@ -4,6 +4,8 @@ import { readText } from '../lib/files.js';
 import { checkRequest, userMessage } from '../lib/checks.js';
 import { sectionsFor, sectionsText } from '../lib/sections.js';
 import { checkNumbers } from '../lib/check-numbers.js';
+import { notesBlock, notesText } from '../lib/prompt-files.js';
+import { stripNotes } from '../lib/strip-notes.js';
 
 const basicSchema = {
   type: 'object',
@@ -44,26 +46,27 @@ export default async function handler(req, res) {
   if (problem) return res.status(problem.status).json({ error: problem.error });
 
   const { prompt, tier = 'basic', answers = [] } = req.body;
-  const notes = readText('prompts', 'notes.md');
+  const notes = notesBlock();
+  const clean = (text) => stripNotes(text, notesText());
   const start = Date.now();
 
   try {
     if (tier === 'pro') {
       const { data, tokens } = await xai.chat({ model: MAIN_MODEL, system: proSystem(notes), user: userMessage(prompt, answers), schema: notesSchema('pro', true), maxTokens: 32000 });
       const invented = checkNumbers(data.prompt, [prompt, ...answers.map((a) => a.answer)]);
-      return res.status(200).json({ prompt: data.prompt, added: data.added, open: data.open, invented, model: MAIN_MODEL, ms: Date.now() - start, tokens });
+      return res.status(200).json({ prompt: clean(data.prompt), added: data.added, open: data.open, invented, model: MAIN_MODEL, ms: Date.now() - start, tokens });
     }
 
     if (tier === 'standard') {
       const system = [readText('prompts', 'standard-rewrite.md'), notes, sectionsText('standard')].join('\n\n');
       const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt, answers), schema: notesSchema('standard', false), maxTokens: 8000 });
-      return res.status(200).json({ prompt: data.prompt, added: data.added, model: FAST_MODEL, ms: Date.now() - start });
+      return res.status(200).json({ prompt: clean(data.prompt), added: data.added, model: FAST_MODEL, ms: Date.now() - start });
     }
 
     // Basic
     const system = readText('prompts', 'basic.md') + '\n\n' + notes;
     const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt), schema: basicSchema, maxTokens: 8000 });
-    return res.status(200).json({ prompt: data.prompt, model: FAST_MODEL, ms: Date.now() - start });
+    return res.status(200).json({ prompt: clean(data.prompt), model: FAST_MODEL, ms: Date.now() - start });
   } catch {
     // no retry, and never log the prompt or the key
     return res.status(502).json({ error: 'Grok did not answer. Try again.' });

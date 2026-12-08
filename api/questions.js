@@ -2,6 +2,7 @@ import { xai } from '../lib/xai.js';
 import { FAST_MODEL, MAIN_MODEL } from '../lib/config.js';
 import { readText } from '../lib/files.js';
 import { checkRequest, userMessage } from '../lib/checks.js';
+import { notesBlock } from '../lib/prompt-files.js';
 import { sectionsFor, sectionsText } from '../lib/sections.js';
 
 // Standard: few, quick questions. Pro: a full interview with the main model.
@@ -48,7 +49,7 @@ export default async function handler(req, res) {
 
   const tier = req.body.tier === 'pro' ? 'pro' : 'standard';
   const { model, rules, maxTokens } = TIERS[tier];
-  const system = [readText('prompts', rules), readText('prompts', 'notes.md'), sectionsText(tier)].join('\n\n');
+  const system = [readText('prompts', rules), notesBlock(), sectionsText(tier)].join('\n\n');
 
   const start = Date.now();
   try {
