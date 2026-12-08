@@ -45,3 +45,17 @@ test('an xAI failure gives 502', async () => {
   xai.chat = saved;
   assert.equal(res.statusCode, 502);
 });
+
+test('Standard puts the answers after the prompt and returns added', async () => {
+  let seen;
+  const saved = xai.chat;
+  xai.chat = async (args) => { seen = args; return { data: { prompt: 'Better.', added: [{ section: 'goal', note: 'Added the goal.' }] }, tokens: 5 }; };
+  const res = fakeRes();
+  const answers = [{ section: 'goal', question: 'Newsroom or tech?', answer: 'Newsroom' }];
+  await handler(fakeReq({ prompt: 'write a cover letter', tier: 'standard', answers }), res);
+  xai.chat = saved;
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.added, [{ section: 'goal', note: 'Added the goal.' }]);
+  assert.ok(seen.user.indexOf('</prompt>') < seen.user.indexOf('<answers>'));
+  assert.ok(seen.user.includes('Newsroom'));
+});

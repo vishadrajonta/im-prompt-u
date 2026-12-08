@@ -71,3 +71,38 @@ dialog::backdrop { background: rgba(20, 20, 20, 0.35); backdrop-filter: blur(3px
 dialog h2 { margin: 0 0 6px; font-size: 18px; }
 dialog p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
 dialog .primary { margin-top: 12px; width: 100%; }
+
+/* ---- P2: tier switch, questions, notes ---- */
+.tiers { display: inline-flex; background: #efede8; border-radius: 10px; padding: 3px; gap: 2px; margin-right: auto; }
+.tier { background: transparent; padding: 6px 14px; font-size: 14px; font-weight: 500; color: var(--muted); border-radius: 8px; }
+.tier[aria-checked="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.actions .hint { margin-right: 0; }
+
+.question-list { display: grid; gap: 14px; }
+.question { border: 1px solid var(--line); border-radius: 12px; padding: 16px; transition: opacity 0.15s; }
+.question.skipped { opacity: 0.45; }
+.question p { margin: 6px 0 12px; font-size: 16px; font-weight: 500; }
+.tag {
+  display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--accent); background: rgba(255, 106, 43, 0.1); border-radius: 6px; padding: 2px 8px;
+}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line);
+  padding: 7px 12px 7px 7px; font-size: 14px; text-align: left; border-radius: 10px;
+}
+.chip:hover { border-color: #c9c6bf; }
+.chip .letter {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+  background: #f1f0ec; font-size: 12px; font-weight: 700; color: var(--muted);
+}
+.chip.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+.chip.on .letter { background: var(--accent); color: #fff; }
+.question-row { display: flex; gap: 8px; margin-top: 10px; }
+.question-row input { padding: 8px 12px; font-size: 14px; }
+.question-row .ghost { white-space: nowrap; }
+.question-row .ghost.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.notes { list-style: none; margin: 16px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.notes li { display: flex; gap: 10px; align-items: baseline; font-size: 14px; color: #3a3a3c; }
+.notes .tag { flex: none; }
