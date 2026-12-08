@@ -1,5 +1,5 @@
 import { xai } from '../lib/xai.js';
-import { FAST_MODEL, MAIN_MODEL } from '../lib/config.js';
+import { FAST_MODEL, MAIN_MODEL, PRO_SPEC_TIMEOUT_MS } from '../lib/config.js';
 import { readText } from '../lib/files.js';
 import { checkRequest, userMessage } from '../lib/checks.js';
 import { sectionsFor, sectionsText } from '../lib/sections.js';
@@ -52,7 +52,7 @@ export default async function handler(req, res) {
 
   try {
     if (tier === 'pro') {
-      const { data, tokens } = await xai.chat({ model: MAIN_MODEL, system: proSystem(notes), user: userMessage(prompt, answers), schema: notesSchema('pro', true), maxTokens: 32000 });
+      const { data, tokens } = await xai.chat({ model: MAIN_MODEL, system: proSystem(notes), user: userMessage(prompt, answers), schema: notesSchema('pro', true), maxTokens: 32000, timeoutMs: PRO_SPEC_TIMEOUT_MS });
       const invented = checkNumbers(data.prompt, [prompt, ...answers.map((a) => a.answer)]);
       return res.status(200).json({ prompt: clean(data.prompt), added: data.added, open: data.open, invented, model: MAIN_MODEL, ms: Date.now() - start, tokens });
     }
@@ -67,7 +67,8 @@ export default async function handler(req, res) {
     const system = readText('prompts', 'basic.md') + '\n\n' + notes;
     const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt), schema: basicSchema, maxTokens: 8000 });
     return res.status(200).json({ prompt: clean(data.prompt), model: FAST_MODEL, ms: Date.now() - start });
-  } catch {
+  } catch (err) {
+    if (err.name === 'TimeoutError') return res.status(504).json({ error: 'Grok took too long to build the spec. Try again.' });
     // no retry, and never log the prompt or the key
     return res.status(502).json({ error: 'Grok did not answer. Try again.' });
   }

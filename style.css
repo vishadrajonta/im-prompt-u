@@ -140,3 +140,4 @@ dialog .primary { margin-top: 12px; width: 100%; }
 .stat-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .stat-list li { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 4px 0; }
 .stat-list li span:first-child { text-transform: capitalize; }
+.wait-note { font-style: italic; }

@@ -116,6 +116,9 @@ function setTier(next) {
   localStorage.setItem('pi.tier', tier);
   tierButtons.forEach((b) => b.setAttribute('aria-checked', b.dataset.tier === tier));
   $('build').textContent = buildLabel();
+  // the note shows only when Pro is selected
+  $('wait-note').hidden = tier !== 'pro';
+  $('build-wait-note').hidden = tier !== 'pro';
 }
 
 const buildLabel = () => (tier === 'pro' ? 'Build spec' : 'Build prompt');
