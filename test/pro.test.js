@@ -6,14 +6,14 @@ import questions from '../api/questions.js';
 import rewrite from '../api/rewrite.js';
 import { MAIN_MODEL } from '../lib/config.js';
 
-test('Pro questions: up to 10, Pro sections allowed, options can be empty, main model', async () => {
+test('Pro questions: up to 6, Pro sections allowed, options can be empty, main model', async () => {
   let model;
   const list = Array.from({ length: 12 }, (_, i) => ({ section: i % 2 ? 'rules' : 'errors', question: `Q${i}?`, options: [] }));
   xai.chat = async (args) => { model = args.model; return { data: { questions: list }, tokens: 100 }; };
   const res = fakeRes();
   await questions(fakeReq({ prompt: 'make my mac note app save more reliably', tier: 'pro' }), res);
   assert.equal(res.statusCode, 200);
-  assert.equal(res.body.questions.length, 10);
+  assert.equal(res.body.questions.length, 6);
   assert.deepEqual(res.body.questions[0].options, []);
   assert.equal(model, MAIN_MODEL);
 });

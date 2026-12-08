@@ -11,3 +11,4 @@
 9. For each section that you wrote, add one note of at most 15 words to "added".
 10. List important skipped gaps in "open", one short line each. Example: "No way to check the result."
 11. Put the whole spec, as plain text, in "prompt".
+12. Be concise. Aim for about 400–600 words in the spec. Use short lines and do not repeat a line in two sections. Keep "added" and "open" to at most 6 short lines each.
