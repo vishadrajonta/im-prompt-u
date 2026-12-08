@@ -31,8 +31,8 @@ async function runApi(name, req, res) {
   res.status = (code) => { res.statusCode = code; return res; };
   res.json = (obj) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); return res; };
 
-  // reload the handler file on each request, so edits show without a restart
-  const { default: handler } = await import(`${pathToFileURL(file)}?t=${Date.now()}`);
+  // restart the server after you edit a file in /api or /lib
+  const { default: handler } = await import(pathToFileURL(file));
   await handler(req, res);
 }
 

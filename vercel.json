@@ -1,8 +1,8 @@
 {
   "functions": {
     "api/*.js": {
-      "includeFiles": "prompts/**",
-      "maxDuration": 60
+      "includeFiles": "{prompts,examples}/**",
+      "maxDuration": 300
     }
   }
 }

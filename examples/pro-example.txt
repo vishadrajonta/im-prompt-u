@@ -1,0 +1,65 @@
+FLOATNOTE: F1
+Save rules
+
+ABOUT FLOATNOTE
+FloatNote is a macOS app. It shows one note in a small box above other apps.
+
+RULES
+1. Read all of this task and the related code before you start.
+2. Change only the code that this task needs. Do not change other features.
+3. If the code is different from this task, stop and tell me.
+4. Build after each change. Do not change the signing settings.
+5. If the project uses git, make one commit at the end.
+6. Tell me: the files that you changed, your tests, and the problems that you found.
+
+GOAL
+The app saves the note soon after each change, and it saves safely.
+A later task (F2) puts each note in its own file. Prepare for that now.
+
+BEFORE YOU START
+1. Find the code that saves the note.
+2. Write a list of the events that start a save now. Put the list in your report.
+3. Find out if the app makes backups. Put the answer in your report.
+
+SAVE RULES
+1. Save 1 second after the last change.
+2. If changes continue with no stop, save at least every 5 seconds.
+3. Save immediately when one of these events occurs:
+   - The app goes into the background.
+   - The Mac goes to sleep.
+   - A feature changes the note. Examples: ⌃⌥S, paragraph mode, Replace All.
+4. When the app quits, save on the main thread. Wait until the save is complete.
+5. Do not save if the note did not change after the last save.
+6. Write the file atomically: write to a temporary file, then rename it.
+7. Read the note text on the main thread. Write the file on one serial background queue.
+
+ERRORS
+1. If a save fails, show the red label "Not saved" in the box.
+2. Try the save again after 5 seconds. Continue until it succeeds.
+3. When a save succeeds, remove the label.
+
+THE FILE PATH
+1. Keep the path of the note file in one variable: the path of the open note.
+2. All save code must use this variable. Do not use a fixed notes.txt path in the save code.
+3. For now, the variable points to the current notes.txt. Do not move any files.
+
+REMOVE
+1. If the app makes backups, remove the backup code.
+2. Do not delete a backups folder or any file in it. Tell me where it is.
+3. Remove the old save timers and save calls that the new rules replace.
+
+TESTS FOR THE AGENT
+1. Put the save timer code in a type that gets its clock as an input.
+2. Unit test: one change saves after 1 second.
+3. Unit test: continuous changes save at least every 5 seconds.
+4. Unit test: no change, no save.
+5. Run all tests. Make sure that all tests pass.
+
+TESTS FOR YOU
+1. Type a sentence. Wait 2 seconds. Force quit FloatNote in Activity Monitor.
+   Open FloatNote. Make sure that the sentence is there.
+2. Type without stop for 10 seconds. Force quit. Make sure that almost all text is there.
+3. Type a word, then switch to a different app immediately. Force quit FloatNote.
+   Make sure that the word is there.
+4. In Finder, select the note file, push ⌘I and select "Locked". Type in FloatNote.
+   Make sure that "Not saved" shows. Clear "Locked". Make sure that the label goes away.

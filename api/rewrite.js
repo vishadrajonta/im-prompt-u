@@ -1,8 +1,9 @@
 import { xai } from '../lib/xai.js';
-import { FAST_MODEL } from '../lib/config.js';
+import { FAST_MODEL, MAIN_MODEL } from '../lib/config.js';
 import { readText } from '../lib/files.js';
 import { checkRequest, userMessage } from '../lib/checks.js';
-import { SECTIONS, sectionsText } from '../lib/sections.js';
+import { sectionsFor, sectionsText } from '../lib/sections.js';
+import { checkNumbers } from '../lib/check-numbers.js';
 
 const basicSchema = {
   type: 'object',
@@ -10,21 +11,33 @@ const basicSchema = {
   required: ['prompt'],
 };
 
-const standardSchema = {
-  type: 'object',
-  properties: {
+function notesSchema(tier, withOpen) {
+  const properties = {
     prompt: { type: 'string' },
     added: {
       type: 'array',
       items: {
         type: 'object',
-        properties: { section: { type: 'string', enum: Object.keys(SECTIONS) }, note: { type: 'string' } },
+        properties: { section: { type: 'string', enum: Object.keys(sectionsFor(tier)) }, note: { type: 'string' } },
         required: ['section', 'note'],
       },
     },
-  },
-  required: ['prompt', 'added'],
-};
+  };
+  if (withOpen) properties.open = { type: 'array', items: { type: 'string' } };
+  return { type: 'object', properties, required: Object.keys(properties) };
+}
+
+// Pro: rules, notes, then the F1 spec as a style example
+function proSystem(notes) {
+  const example = readText('examples', 'pro-example.txt');
+  return [
+    readText('prompts', 'pro-write.md'),
+    notes,
+    sectionsText('pro'),
+    'The example below shows the style only, not the content. Do not copy its lines, numbers or names.',
+    `<example>\n${example}\n</example>`,
+  ].join('\n\n');
+}
 
 export default async function handler(req, res) {
   const problem = checkRequest(req);
@@ -35,9 +48,15 @@ export default async function handler(req, res) {
   const start = Date.now();
 
   try {
+    if (tier === 'pro') {
+      const { data, tokens } = await xai.chat({ model: MAIN_MODEL, system: proSystem(notes), user: userMessage(prompt, answers), schema: notesSchema('pro', true), maxTokens: 32000 });
+      const invented = checkNumbers(data.prompt, [prompt, ...answers.map((a) => a.answer)]);
+      return res.status(200).json({ prompt: data.prompt, added: data.added, open: data.open, invented, model: MAIN_MODEL, ms: Date.now() - start, tokens });
+    }
+
     if (tier === 'standard') {
-      const system = [readText('prompts', 'standard-rewrite.md'), notes, sectionsText()].join('\n\n');
-      const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt, answers), schema: standardSchema, maxTokens: 8000 });
+      const system = [readText('prompts', 'standard-rewrite.md'), notes, sectionsText('standard')].join('\n\n');
+      const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt, answers), schema: notesSchema('standard', false), maxTokens: 8000 });
       return res.status(200).json({ prompt: data.prompt, added: data.added, model: FAST_MODEL, ms: Date.now() - start });
     }
 

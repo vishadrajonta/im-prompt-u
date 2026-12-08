@@ -27,6 +27,7 @@
         <div class="tiers" role="radiogroup" aria-label="Tier">
           <button class="tier" data-tier="basic" role="radio">Basic</button>
           <button class="tier" data-tier="standard" role="radio">Standard</button>
+          <button class="tier" data-tier="pro" role="radio">Pro</button>
         </div>
         <span class="hint"><kbd>⌘</kbd><kbd>↵</kbd></span>
         <button id="improve" class="primary">Improve</button>
@@ -36,8 +37,8 @@
 
     <section id="questions" class="card" hidden>
       <div class="result-head">
-        <span class="label">A few questions</span>
-        <span class="meta">Tap an answer, type your own, or skip</span>
+        <span class="label" id="questions-title">A few questions</span>
+        <span class="meta" id="questions-hint">Tap an answer, type your own, or skip</span>
       </div>
       <div id="question-list" class="question-list"></div>
       <div class="actions">
@@ -53,7 +54,12 @@
         <button id="copy" class="ghost">Copy</button>
       </div>
       <div id="output" class="output"></div>
+      <p id="invented" class="warning" hidden></p>
       <ul id="notes" class="notes" hidden></ul>
+      <div id="open-box" class="open" hidden>
+        <span class="label">Open gaps</span>
+        <ul id="open"></ul>
+      </div>
     </section>
   </main>
 
