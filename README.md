@@ -1,4 +1,4 @@
-# Prompt Improver
+# Im-prompt-u
 
 A website that turns a rough prompt into a better one with the xAI API (Grok).
 Plain HTML, CSS and JavaScript. No framework, no build step, no npm packages.

@@ -386,7 +386,7 @@ $('open-stats').addEventListener('click', () => {
 
 $('export').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(loadRecords(), null, 2)], { type: 'application/json' });
-  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'prompt-improver-records.json' });
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'im-prompt-u-records.json' });
   link.click();
   URL.revokeObjectURL(link.href);
 });
