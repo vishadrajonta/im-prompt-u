@@ -9,16 +9,17 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd();
 const port = Number(process.env.PORT) || 3000;
 
-// load .env.local into process.env
-if (existsSync('.env.local')) {
-  for (const line of readFileSync('.env.local', 'utf8').split('\n')) {
+// load .env and .env.local into process.env (the key stays on the server)
+for (const envFile of ['.env', '.env.local']) {
+  if (!existsSync(envFile)) continue;
+  for (const line of readFileSync(envFile, 'utf8').split('\n')) {
     const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/);
     if (m) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
   }
 }
 
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
-const hidden = ['.env', 'api/', 'lib/', 'prompts/', 'examples/', 'test/', '.git', 'dev-server.js'];
+const hidden = ['.env', 'api/', 'lib/', 'prompts/', 'examples/', 'test/', 'src/', 'node_modules/', '.git', 'dev-server.js', 'gulpfile.cjs', 'webpack.config.cjs', 'package'];
 
 async function runApi(name, req, res) {
   const file = path.join(root, 'api', `${name}.js`);
@@ -57,4 +58,4 @@ http.createServer(async (req, res) => {
     console.error('Server error:', err.message);
     if (!res.headersSent) send(res, 500, 'Server error');
   }
-}).listen(port, () => console.log(`Prompt Improver on http://localhost:${port}`));
+}).listen(port, () => console.log(`Im-prompt-u on http://localhost:${port}`));

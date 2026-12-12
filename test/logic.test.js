@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shouldBuildNow, answersToSend } from '../logic.js';
+import { shouldBuildNow, answersToSend } from '../src/js/logic.js';
 
 const questions = [
   { id: 'q1', section: 'goal', question: 'Newsroom or tech?', options: ['Newsroom', 'Tech'] },
@@ -29,7 +29,7 @@ test('"Other" text is sent instead of a chosen option', () => {
   assert.equal(answersToSend(questions, picks)[0].answer, 'A local radio station');
 });
 
-import { proAnswersToSend, groupBySection } from '../logic.js';
+import { proAnswersToSend, groupBySection } from '../src/js/logic.js';
 
 test('"Let the model decide" sends decide: true and no answer text', () => {
   const qs = [

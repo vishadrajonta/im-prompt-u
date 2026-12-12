@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { improvedIsA, addRecord, sectionCounts, tierResults, testResult, MAX_RECORDS } from '../stats.js';
+import { improvedIsA, addRecord, sectionCounts, tierResults, testResult, MAX_RECORDS } from '../src/js/stats.js';
 
 test('random order: in 1,000 runs the improved prompt is A 450–550 times', () => {
   let a = 0;

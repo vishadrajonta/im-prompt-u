@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffWords } from '../diff.js';
+import { diffWords } from '../src/js/diff.js';
 
 const marks = (parts) => parts.filter((p) => p.type !== 'same');
 const rebuild = (parts, skip) => parts.filter((p) => p.type !== skip).map((p) => p.text).join('');
