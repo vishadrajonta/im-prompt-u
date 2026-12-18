@@ -77,13 +77,13 @@ Other commands:
 | `npm start` | build + run with live reload on http://localhost:3000 (same as `gulp`) |
 | `npm run build` | build only (Sass to `dist/css`, ES6 modules to `dist/js`) |
 | `npm run serve` | run the server without gulp (run `npm run build` once first) |
-| `npm test` | run the 42 tests |
+| `npm test` | run the 50 tests |
 
 ### 6. Run the tests
 
     npm test
 
-All 42 should pass. The tests replace the xAI call with a fake one, so they never use the key and never cost anything.
+All 50 should pass. The tests replace the xAI call with a fake one, so they never use the key and never cost anything.
 
 ---
 
@@ -122,7 +122,6 @@ All 42 should pass. The tests replace the xAI call with a fake one, so they neve
 - `lib/files.js`: reads `/prompts` and `/examples` files from the project folder
 - `lib/checks.js`: passcode and length checks that every function shares
 - `lib/sections.js`: the section ids (goal, audience, and so on, plus the Pro-only ones)
-- `lib/check-numbers.js`: lists numbers in a Pro spec that are not in the prompt or answers
 - `prompts/*.md`: the instructions sent to Grok
 - `examples/pro-example.txt`: a style example for Pro
 - `dev-server.js`: small Node server that serves the page and runs `/api` like Vercel does

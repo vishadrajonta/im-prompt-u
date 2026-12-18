@@ -11,3 +11,4 @@
 9. For each section that you wrote, add one note of at most 15 words to "added".
 10. List important skipped gaps in "open", one short line each. Example: "No way to check the result."
 11. Put the whole spec, as plain text, in "prompt".
+12. Do not put raw numeric values or made-up numbers in the spec, unless the user gave that number in the prompt or the answers. If a number would be needed but the user did not give it, describe it in words instead. List every open gap as an assumption in "open", one short line each.

@@ -22,3 +22,4 @@
 11. For each section that you wrote, add one note of at most 15 words to "added".
 12. List important skipped gaps in "open", one short line each. Example: "No reference for the visual style."
 13. Put the whole specification, as plain text, in "prompt".
+14. Do not put raw numeric values or made-up numbers in the specification, unless the user gave that number in the prompt or the answers. If a number would be needed but the user did not give it, describe it in words instead. List every open gap as an assumption: in the ASSUMPTIONS section and in "open", one short line each.

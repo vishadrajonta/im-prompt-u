@@ -51,7 +51,7 @@ test('an unknown tier still falls back to Standard', async () => {
   assert.ok(seen.system.includes('# Standard questions'));
 });
 
-test('Rage Prompt rewrite: main model, rage rules, returns open, invented, tokens', async () => {
+test('Rage Prompt rewrite: main model, rage rules, returns open and tokens', async () => {
   let seen;
   xai.chat = async (args) => {
     seen = args;
@@ -66,7 +66,7 @@ test('Rage Prompt rewrite: main model, rage rules, returns open, invented, token
   assert.ok(!seen.system.includes('<example>'));
   assert.ok(seen.user.includes('Arcade'));
   assert.equal(seen.timeoutMs, 120000);
-  assert.deepEqual(res.body.invented, ['120']); // numbers check still runs
+  assert.equal(res.body.invented, undefined); // no numbers check any more
   assert.deepEqual(res.body.open, ['No reference for the visual style.']);
   assert.equal(res.body.tokens, 9000);
   assert.equal(res.body.model, MAIN_MODEL);

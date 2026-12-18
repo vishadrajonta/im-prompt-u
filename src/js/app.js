@@ -25,7 +25,8 @@ function askPasscode(note) {
   });
 }
 
-// POST to one of the /api functions. Asks for the passcode again on a 401.
+// The API call flow: every request to /api sends the saved passcode in the x-passcode header.
+// If the server answers 401 (missing or wrong passcode), ask again and repeat the request.
 async function callApi(path, body) {
   if (!localStorage.getItem('pi.passcode')) await askPasscode();
   const start = performance.now();
@@ -72,15 +73,15 @@ let current = null; // { tier, original, improved, recordId }
 
 function showResult(original, data, meta) {
   resultText = data.prompt;
-  const spec = Array.isArray(data.open); // Pro and Rage Prompt results have open gaps
-  // the record saved by build() has the real tier; a spec without one is Pro
-  current = { tier: spec ? (run?.tier === 'rage' ? 'rage' : 'pro') : 'standard', original, improved: data.prompt, recordId: null };
+  // Pro and Rage Prompt return open gaps (an array); Standard does not
+  const isSpec = Array.isArray(data.open);
+  // remember this result for the side-by-side test and its stats record
+  current = { tier: run.tier, original, improved: data.prompt, recordId: null };
   $('test-box').hidden = true;
   const output = $('output');
-  const pro = spec;
-  output.classList.toggle('spec', pro);
-  $('result-title').textContent = pro ? 'Spec' : 'Improved prompt';
-  if (pro) output.textContent = data.prompt; // no diff marks for Pro
+  output.classList.toggle('spec', isSpec);
+  $('result-title').textContent = isSpec ? 'Spec' : 'Improved prompt';
+  if (isSpec) output.textContent = data.prompt; // specs show plain text, no diff marks
   else showDiff(original, data.prompt);
   $('meta').textContent = meta;
 
@@ -94,10 +95,7 @@ function showResult(original, data, meta) {
   }
   notes.hidden = !data.added?.length;
 
-  // Pro: numbers that are not in the prompt or answers, and skipped gaps
-  const invented = data.invented || [];
-  $('invented').textContent = `These numbers are not in your prompt or answers: ${invented.join(', ')}`;
-  $('invented').hidden = invented.length === 0;
+  // Pro and Rage Prompt: gaps the spec left open
   $('open').replaceChildren(...(data.open || []).map((line) => Object.assign(document.createElement('li'), { textContent: line })));
   $('open-box').hidden = !data.open?.length;
 

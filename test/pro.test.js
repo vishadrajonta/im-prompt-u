@@ -25,7 +25,7 @@ test('Standard questions still drop Pro-only sections', async () => {
   assert.deepEqual(res.body.questions, []);
 });
 
-test('Pro rewrite returns prompt, added, open, invented, model, ms and tokens', async () => {
+test('Pro rewrite returns prompt, added, open, model, ms and tokens', async () => {
   let seen;
   xai.chat = async (args) => {
     seen = args;
@@ -35,7 +35,7 @@ test('Pro rewrite returns prompt, added, open, invented, model, ms and tokens', 
   const answers = [{ section: 'requirements', question: 'Delay?', answer: '1 second after the last change', decide: false }];
   await rewrite(fakeReq({ prompt: 'make my mac note app save more reliably', tier: 'pro', answers }), res);
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body.invented, ['30']);
+  assert.equal(res.body.invented, undefined); // no numbers check any more
   assert.deepEqual(res.body.open, ['No way to check the result.']);
   assert.equal(res.body.tokens, 6120);
   assert.equal(res.body.model, MAIN_MODEL);

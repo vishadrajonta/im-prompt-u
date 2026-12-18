@@ -13,6 +13,8 @@ const TIERS = {
   rage: { model: MAIN_MODEL, rules: 'rage-questions.md', max: 6, maxOptions: 5, maxTokens: 16000 },
 };
 
+// The JSON shape Grok must return: questions tagged with a section id of this tier,
+// plus the section ids the prompt already covers.
 function schemaFor(tier) {
   return {
     type: 'object',
@@ -49,9 +51,12 @@ export default async function handler(req, res) {
   const problem = checkRequest(req);
   if (problem) return res.status(problem.status).json({ error: problem.error });
 
+  // tier switch: the page sends standard, pro or rage; anything else becomes Standard
   const tier = req.body.tier in TIERS ? req.body.tier : 'standard';
   const { model, rules, maxTokens } = TIERS[tier];
+  // Pro and Rage Prompt use the slower main model, so they get the 2-minute limit
   const timeoutMs = tier === 'standard' ? undefined : PRO_QUESTIONS_TIMEOUT_MS;
+  // system message: the tier's question rules, the prompting notes, then the section ids
   const system = [readText('prompts', rules), notesBlock(), sectionsText(tier)].join('\n\n');
 
   const start = Date.now();
