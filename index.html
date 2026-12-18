@@ -3,14 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c0e">
   <title>Im-prompt-u</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23eceef1' stroke-width='3' stroke-linejoin='round'%3E%3Crect width='48' height='48' rx='10' fill='%230b0c0e' stroke='none'/%3E%3Cpath d='M24 6 L40 15 L24 24 L8 15 Z M8 15 L24 24 L24 42 L8 33 Z'/%3E%3Cpath d='M40 15 L24 24 L24 42 L40 33 Z' stroke='%23f0a35e'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="dist/css/main.css">
   <script src="dist/js/scripts.js" defer></script>
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <span class="logo">✦</span>
+      <span class="logo" aria-hidden="true">
+        <!-- isometric wireframe cube: 3 faces, each a group of lines that draws itself in -->
+        <svg class="cube" viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+          <g class="face face-top">
+            <path pathLength="1" d="M24 6 L40 15 L24 24 L8 15 Z"/>
+          </g>
+          <g class="face face-left">
+            <path pathLength="1" d="M8 15 L24 24 L24 42 L8 33 Z"/>
+          </g>
+          <g class="face face-right">
+            <path pathLength="1" d="M40 15 L24 24 L24 42 L40 33 Z"/>
+          </g>
+          <circle class="cube-dot" cx="24" cy="24" r="2"/>
+        </svg>
+      </span>
       <div>
         <h1>Im-prompt-u</h1>
         <p class="tagline">Paste a rough prompt. Get a clearer one back.</p>
