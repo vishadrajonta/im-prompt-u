@@ -13,9 +13,9 @@ export function addRecord(records, record) {
   return next.slice(-MAX_RECORDS);
 }
 
-// For each section: how many of the last 10 Standard/Pro runs covered it, and of the 10 before.
+// For each section: how many of the last 10 Standard/Pro/Rage Prompt runs covered it, and of the 10 before.
 export function sectionCounts(records, sectionIds) {
-  const runs = records.filter((r) => r.tier === 'standard' || r.tier === 'pro');
+  const runs = records.filter((r) => ['standard', 'pro', 'rage'].includes(r.tier));
   const last = runs.slice(-10);
   const before = runs.slice(-20, -10);
   const count = (list, id) => list.filter((r) => (r.covered || []).includes(id)).length;
@@ -29,7 +29,7 @@ export function sectionCounts(records, sectionIds) {
 // For each tier: how many tests the improved prompt won, lost or tied.
 export function tierResults(records) {
   const out = {};
-  for (const tier of ['standard', 'pro']) {
+  for (const tier of ['standard', 'pro', 'rage']) {
     const tests = records.filter((r) => r.tier === tier && r.test);
     out[tier] = {
       won: tests.filter((r) => r.test === 'won').length,

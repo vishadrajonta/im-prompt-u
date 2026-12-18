@@ -6,9 +6,11 @@ import { notesBlock } from '../lib/prompt-files.js';
 import { sectionsFor, sectionsText } from '../lib/sections.js';
 
 // Standard: few, quick questions. Pro: a full interview with the main model.
+// Rage Prompt: a shorter interview about domain, references, feel and limits.
 const TIERS = {
   standard: { model: FAST_MODEL, rules: 'standard-questions.md', max: 3, maxOptions: 4, maxTokens: 2000 },
   pro: { model: MAIN_MODEL, rules: 'pro-questions.md', max: 10, maxOptions: 5, maxTokens: 16000 },
+  rage: { model: MAIN_MODEL, rules: 'rage-questions.md', max: 6, maxOptions: 5, maxTokens: 16000 },
 };
 
 function schemaFor(tier) {
@@ -47,9 +49,9 @@ export default async function handler(req, res) {
   const problem = checkRequest(req);
   if (problem) return res.status(problem.status).json({ error: problem.error });
 
-  const tier = req.body.tier === 'pro' ? 'pro' : 'standard';
+  const tier = req.body.tier in TIERS ? req.body.tier : 'standard';
   const { model, rules, maxTokens } = TIERS[tier];
-  const timeoutMs = tier === 'pro' ? PRO_QUESTIONS_TIMEOUT_MS : undefined;
+  const timeoutMs = tier === 'standard' ? undefined : PRO_QUESTIONS_TIMEOUT_MS;
   const system = [readText('prompts', rules), notesBlock(), sectionsText(tier)].join('\n\n');
 
   const start = Date.now();

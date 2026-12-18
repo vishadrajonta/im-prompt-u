@@ -51,6 +51,14 @@ export default async function handler(req, res) {
       return res.status(200).json({ prompt: clean(data.prompt), added: data.added, open: data.open, invented, model: MAIN_MODEL, ms: Date.now() - start, tokens });
     }
 
+    // Rage Prompt: rules, notes, section ids. Long output, so the main model and the Pro time limit.
+    if (tier === 'rage') {
+      const system = [readText('prompts', 'rage-write.md'), notes, sectionsText('rage')].join('\n\n');
+      const { data, tokens } = await xai.chat({ model: MAIN_MODEL, system, user: userMessage(prompt, answers), schema: notesSchema('rage', true), maxTokens: 32000, timeoutMs: PRO_SPEC_TIMEOUT_MS });
+      const invented = checkNumbers(data.prompt, [prompt, ...answers.map((a) => a.answer)]);
+      return res.status(200).json({ prompt: clean(data.prompt), added: data.added, open: data.open, invented, model: MAIN_MODEL, ms: Date.now() - start, tokens });
+    }
+
     // Standard
     const system = [readText('prompts', 'standard-rewrite.md'), notes, sectionsText('standard')].join('\n\n');
     const { data } = await xai.chat({ model: FAST_MODEL, system, user: userMessage(prompt, answers), schema: notesSchema('standard', false), maxTokens: 8000 });

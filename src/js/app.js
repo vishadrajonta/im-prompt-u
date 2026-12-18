@@ -72,10 +72,12 @@ let current = null; // { tier, original, improved, recordId }
 
 function showResult(original, data, meta) {
   resultText = data.prompt;
-  current = { tier: Array.isArray(data.open) ? 'pro' : 'standard', original, improved: data.prompt, recordId: null };
+  const spec = Array.isArray(data.open); // Pro and Rage Prompt results have open gaps
+  // the record saved by build() has the real tier; a spec without one is Pro
+  current = { tier: spec ? (run?.tier === 'rage' ? 'rage' : 'pro') : 'standard', original, improved: data.prompt, recordId: null };
   $('test-box').hidden = true;
   const output = $('output');
-  const pro = Array.isArray(data.open); // only Pro results have open gaps
+  const pro = spec;
   output.classList.toggle('spec', pro);
   $('result-title').textContent = pro ? 'Spec' : 'Improved prompt';
   if (pro) output.textContent = data.prompt; // no diff marks for Pro
@@ -106,9 +108,9 @@ function tag(text) {
   return Object.assign(document.createElement('span'), { className: 'tag', textContent: text });
 }
 
-// ---- tier switch: Standard | Pro ----
+// ---- tier switch: Standard | Pro | Rage Prompt ----
 let tier = localStorage.getItem('pi.tier');
-if (!['standard', 'pro'].includes(tier)) tier = 'standard'; // any other saved value, like the old "basic", becomes Standard
+if (!['standard', 'pro', 'rage'].includes(tier)) tier = 'standard'; // any other saved value, like the old "basic", becomes Standard
 const tierButtons = document.querySelectorAll('.tier');
 
 function setTier(next) {
@@ -116,12 +118,19 @@ function setTier(next) {
   localStorage.setItem('pi.tier', tier);
   tierButtons.forEach((b) => b.setAttribute('aria-checked', b.dataset.tier === tier));
   $('build').textContent = buildLabel();
-  // the note shows only when Pro is selected
-  $('wait-note').hidden = tier !== 'pro';
-  $('build-wait-note').hidden = tier !== 'pro';
+  // the note shows only when Pro or Rage Prompt is selected
+  const note = WAIT_NOTES[tier] || '';
+  for (const id of ['wait-note', 'build-wait-note']) {
+    $(id).textContent = note;
+    $(id).hidden = !note;
+  }
 }
 
-const buildLabel = () => (tier === 'pro' ? 'Build spec' : 'Build prompt');
+// Pro and Rage Prompt use the main model, which is slower
+const isSlow = (t) => t === 'pro' || t === 'rage';
+const WAIT_NOTES = { pro: 'Pro can take up to 2 minutes.', rage: 'Rage Prompt writes a very long spec. It can take up to 2 minutes.' };
+
+const buildLabel = () => (isSlow(tier) ? 'Build spec' : 'Build prompt');
 tierButtons.forEach((b) => b.addEventListener('click', () => setTier(b.dataset.tier)));
 setTier(tier);
 
@@ -139,7 +148,7 @@ const SECTION_NAMES = {
 function renderQuestions() {
   const list = $('question-list');
   list.replaceChildren();
-  if (run.tier === 'pro') {
+  if (isSlow(run.tier)) {
     // one heading for each section
     for (const [section, questions] of groupBySection(run.questions)) {
       const title = Object.assign(document.createElement('h3'), { className: 'group-title', textContent: section });
@@ -149,8 +158,8 @@ function renderQuestions() {
   } else {
     list.append(...run.questions.map(questionCard));
   }
-  $('questions-title').textContent = run.tier === 'pro' ? 'Interview' : 'A few questions';
-  $('questions-hint').textContent = run.tier === 'pro' ? 'Answer, let the model decide, or skip' : 'Tap an answer, type your own, or skip';
+  $('questions-title').textContent = isSlow(run.tier) ? 'Interview' : 'A few questions';
+  $('questions-hint').textContent = isSlow(run.tier) ? 'Answer, let the model decide, or skip' : 'Tap an answer, type your own, or skip';
   $('questions').hidden = false;
 }
 
@@ -246,9 +255,9 @@ async function improve() {
   $('questions').hidden = true;
   setBusy(improveBtn, 'Improving…', 'Improve', true);
   try {
-    // Standard and Pro both start with questions
+    // Standard, Pro and Rage Prompt all start with questions
     $('result').hidden = true;
-    const data = await withTimer(improveBtn, 'Improving…', tier === 'pro', () => callApi('/api/questions', { prompt, tier }));
+    const data = await withTimer(improveBtn, 'Improving…', isSlow(tier), () => callApi('/api/questions', { prompt, tier }));
     run = { prompt, tier, questions: data.questions, covered: data.covered || [], picks: {}, questionSeconds: data.seconds };
     if (shouldBuildNow(run.questions)) await build();
     else renderQuestions();
@@ -265,7 +274,7 @@ async function build() {
   showError('');
   setBusy(buildBtn, 'Building…', buildLabel(), true);
   try {
-    const pro = run.tier === 'pro';
+    const pro = isSlow(run.tier); // Pro or Rage Prompt
     const answers = pro ? proAnswersToSend(run.questions, run.picks) : answersToSend(run.questions, run.picks);
     const data = await withTimer(buildBtn, 'Building…', pro, () => callApi('/api/rewrite', { prompt: run.prompt, tier: run.tier, answers }));
     let meta = `Questions ${run.questionSeconds.toFixed(1)} s · Build ${data.seconds.toFixed(1)} s`;
