@@ -5,6 +5,7 @@ import { checkRequest, userMessage } from '../lib/checks.js';
 import { sectionsFor, sectionsText } from '../lib/sections.js';
 import { notesBlock, notesText } from '../lib/prompt-files.js';
 import { stripNotes } from '../lib/strip-notes.js';
+import { readJson, withFallback, localSpec, RAGE_SPEC_MAIN_MS, RAGE_SPEC_FAST_MS } from '../lib/rage-safe.js';
 
 // The JSON shape that Grok must return: the written text, the "added" notes,
 // and (Pro and Rage Prompt only) the open gaps.
@@ -61,6 +62,35 @@ export default async function handler(req, res) {
   const tierName = req.body.tier in TIERS ? req.body.tier : 'standard';
   const tier = TIERS[tierName];
   const start = Date.now();
+
+  // Rage Prompt: main model, then fast model, then a spec built on the server. Always 200 after the checks above.
+  if (tierName === 'rage') {
+    const sections = sectionsFor('rage');
+    const clean = (t) => stripNotes(t, notesText());
+    let outcome;
+    try {
+      outcome = await withFallback(async (m, ms) => {
+      const reply = await xai.chat({ model: m, system: tier.system(notesBlock()), user: userMessage(prompt, answers), schema: notesSchema('rage', true), maxTokens: tier.maxTokens, timeoutMs: ms, lenient: true });
+      let data = reply.data && typeof reply.data === 'object' && !Array.isArray(reply.data) ? reply.data : readJson(reply.text);
+      // plain text instead of JSON: use it as the spec
+      if ((!data || typeof data.prompt !== 'string') && typeof reply.text === 'string' && reply.text.trim() && !reply.text.includes('{')) data = { prompt: reply.text };
+      if (!data || typeof data.prompt !== 'string' || !data.prompt.trim()) return null;
+      const added = (Array.isArray(data.added) ? data.added : []).filter((a) => a && a.section in sections && typeof a.note === 'string');
+      const open = (Array.isArray(data.open) ? data.open : []).filter((line) => typeof line === 'string');
+      return { prompt: clean(data.prompt), added, open, tokens: reply.tokens ?? 0 };
+      }, RAGE_SPEC_MAIN_MS, RAGE_SPEC_FAST_MS);
+    } catch { outcome = { result: null }; }
+    if (outcome.result) {
+      const { prompt: spec, added, open, tokens } = outcome.result;
+      return res.status(200).json({ prompt: spec, added, open, tokens, model: outcome.model, ms: Date.now() - start });
+    }
+    // last resort: even building the local spec must not fail the request
+    let local;
+    try { local = localSpec(prompt, answers); } catch { local = { prompt: 'RAGE PROMPT SPEC\n\nGOAL\n' + prompt, open: [] }; }
+    let localPrompt = local.prompt;
+    try { localPrompt = clean(local.prompt); } catch { /* keep the uncleaned text */ }
+    return res.status(200).json({ prompt: localPrompt, added: [], open: local.open, tokens: 0, fallback: 'local', model: 'local', ms: Date.now() - start });
+  }
 
   try {
     const { data, tokens } = await xai.chat({

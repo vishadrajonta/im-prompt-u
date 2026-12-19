@@ -19,7 +19,7 @@ test('Rage Prompt questions: up to 6, up to 5 options, main model, rage rules, P
   assert.equal(res.body.questions[0].options.length, 5);
   assert.equal(seen.model, MAIN_MODEL);
   assert.ok(seen.system.includes('# Rage Prompt questions'));
-  assert.equal(seen.timeoutMs, 120000);
+  assert.equal(seen.timeoutMs, 100000); // Rage Prompt main-model limit for questions
 });
 
 test('Rage Prompt can use the Pro sections, Standard still cannot', async () => {
@@ -65,7 +65,7 @@ test('Rage Prompt rewrite: main model, rage rules, returns open and tokens', asy
   assert.ok(seen.system.includes('# Rage Prompt write'));
   assert.ok(!seen.system.includes('<example>'));
   assert.ok(seen.user.includes('Arcade'));
-  assert.equal(seen.timeoutMs, 120000);
+  assert.equal(seen.timeoutMs, 150000); // Rage Prompt main-model limit for the spec
   assert.equal(res.body.invented, undefined); // no numbers check any more
   assert.deepEqual(res.body.open, ['No reference for the visual style.']);
   assert.equal(res.body.tokens, 9000);
@@ -82,14 +82,130 @@ test('Rage Prompt rewrite strips leaked notes', async () => {
   assert.ok(!res.body.prompt.includes(line));
 });
 
-test('slow Rage Prompt calls give 504, like Pro', async () => {
-  xai.chat = async () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); };
+const timeout = () => { throw Object.assign(new Error('timeout'), { name: 'TimeoutError' }); };
+const GOOD_Q = { questions: [{ section: 'goal', question: 'What is the goal?', options: ['A game'] }], covered: ['goal'] };
+const GOOD_SPEC = { prompt: 'PING PONG\nGOAL\nMake a ping pong game.', added: [], open: [] };
+
+test('Rage Prompt: a MAIN_MODEL timeout falls back to FAST_MODEL (questions and rewrite)', async () => {
+  const calls = [];
+  xai.chat = async (args) => {
+    calls.push([args.model, args.timeoutMs]);
+    if (args.model === MAIN_MODEL) return timeout();
+    return { data: args.schema.properties.questions ? GOOD_Q : GOOD_SPEC, tokens: 7 };
+  };
   const res1 = fakeRes();
-  await questions(fakeReq({ prompt: 'x', tier: 'rage' }), res1);
-  assert.equal(res1.statusCode, 504);
+  await questions(fakeReq({ prompt: 'make a ping pong game', tier: 'rage' }), res1);
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.body.questions.length, 1);
+  assert.equal(res1.body.model, FAST_MODEL);
   const res2 = fakeRes();
-  await rewrite(fakeReq({ prompt: 'x', tier: 'rage', answers: [] }), res2);
-  assert.equal(res2.statusCode, 504);
+  await rewrite(fakeReq({ prompt: 'make a ping pong game', tier: 'rage', answers: [] }), res2);
+  assert.equal(res2.statusCode, 200);
+  assert.equal(res2.body.prompt, GOOD_SPEC.prompt);
+  assert.equal(res2.body.model, FAST_MODEL);
+  assert.deepEqual(calls.map((c) => c[0]), [MAIN_MODEL, FAST_MODEL, MAIN_MODEL, FAST_MODEL]);
+  assert.deepEqual(calls.map((c) => c[1]), [100000, 40000, 150000, 60000]);
+});
+
+test('Rage Prompt: a MAIN_MODEL API error falls back to FAST_MODEL', async () => {
+  xai.chat = async (args) => {
+    if (args.model === MAIN_MODEL) throw new Error('xAI error 429');
+    return { data: GOOD_SPEC, tokens: 3 };
+  };
+  const res = fakeRes();
+  await rewrite(fakeReq({ prompt: 'make a game', tier: 'rage', answers: [] }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.model, FAST_MODEL);
+});
+
+test('Rage Prompt: both models failing gives a 200 local fallback (questions and rewrite)', async () => {
+  xai.chat = async () => timeout();
+  const res1 = fakeRes();
+  await questions(fakeReq({ prompt: 'make a ping pong game', tier: 'rage' }), res1);
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.body.fallback, 'local');
+  assert.equal(res1.body.questions.length, 5);
+  assert.ok(res1.body.questions.every((q) => q.id && q.section && q.question && Array.isArray(q.options)));
+
+  xai.chat = async () => { throw new Error('xAI error 500'); };
+  const res2 = fakeRes();
+  const answers = [{ section: 'example', question: 'Style?', answer: 'Arcade', decide: false }];
+  await rewrite(fakeReq({ prompt: 'make a ping pong game', tier: 'rage', answers }), res2);
+  assert.equal(res2.statusCode, 200);
+  assert.equal(res2.body.fallback, 'local');
+  for (const h of ['GOAL', 'REFERENCES', 'KEYWORDS BY AREA', 'REQUIREMENTS', 'FEEL AND QUALITY BAR', 'LIMITS', 'CHECKS (SHOW PROOF)', 'REPORT', 'ASSUMPTIONS']) {
+    assert.ok(res2.body.prompt.includes(h + '\n'), h);
+  }
+  assert.ok(res2.body.prompt.includes('make a ping pong game'));
+  assert.ok(res2.body.prompt.includes('Arcade'));
+  assert.ok(Array.isArray(res2.body.open) && res2.body.open.length > 0);
+  assert.deepEqual(res2.body.added, []);
+  assert.equal(res2.body.tokens, 0);
+});
+
+test('Rage Prompt: fenced, cut-off or plain-text replies are recovered', async () => {
+  const fence = String.fromCharCode(96).repeat(3);
+  xai.chat = async () => ({ data: null, text: 'Sure!\n' + fence + 'json\n' + JSON.stringify(GOOD_Q) + '\n' + fence + '\nDone.', tokens: 5 });
+  const res1 = fakeRes();
+  await questions(fakeReq({ prompt: 'make a game', tier: 'rage' }), res1);
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.body.questions[0].question, 'What is the goal?');
+  assert.equal(res1.body.fallback, undefined);
+
+  // spec JSON cut off near the end
+  xai.chat = async () => ({ data: null, text: '{"prompt": "GAME SPEC\\nGOAL\\nMake it.", "added": [], "open": ["No reference', tokens: 5 });
+  const res2 = fakeRes();
+  await rewrite(fakeReq({ prompt: 'make a game', tier: 'rage', answers: [] }), res2);
+  assert.equal(res2.statusCode, 200);
+  assert.ok(res2.body.prompt.startsWith('GAME SPEC'));
+  assert.ok(Array.isArray(res2.body.open));
+
+  // plain text spec, no JSON at all
+  xai.chat = async () => ({ data: null, text: 'PLAIN SPEC\nGOAL\nMake a game.', tokens: 5 });
+  const res3 = fakeRes();
+  await rewrite(fakeReq({ prompt: 'make a game', tier: 'rage', answers: [] }), res3);
+  assert.equal(res3.statusCode, 200);
+  assert.equal(res3.body.prompt, 'PLAIN SPEC\nGOAL\nMake a game.');
+  assert.deepEqual(res3.body.open, []);
+});
+
+test('Rage Prompt: unusable output from both models gives the local fallback', async () => {
+  xai.chat = async () => ({ data: null, text: '', tokens: 0 });
+  const res1 = fakeRes();
+  await questions(fakeReq({ prompt: 'make a game', tier: 'rage' }), res1);
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.body.fallback, 'local');
+  const res2 = fakeRes();
+  await rewrite(fakeReq({ prompt: 'make a game', tier: 'rage', answers: [] }), res2);
+  assert.equal(res2.statusCode, 200);
+  assert.equal(res2.body.fallback, 'local');
+});
+
+test('Rage Prompt: missing or wrong passcode still gives 401, empty prompt still gives 400', async () => {
+  let calls = 0;
+  xai.chat = async () => { calls++; return { data: GOOD_Q, tokens: 1 }; };
+  for (const passcode of [null, 'wrong-pass']) {
+    const a = fakeRes();
+    await questions(fakeReq({ prompt: 'x', tier: 'rage' }, passcode), a);
+    assert.equal(a.statusCode, 401);
+    const b = fakeRes();
+    await rewrite(fakeReq({ prompt: 'x', tier: 'rage' }, passcode), b);
+    assert.equal(b.statusCode, 401);
+  }
+  const c = fakeRes();
+  await questions(fakeReq({ prompt: '   ', tier: 'rage' }), c);
+  assert.equal(c.statusCode, 400);
+  const d = fakeRes();
+  await rewrite(fakeReq({ prompt: '', tier: 'rage' }), d);
+  assert.equal(d.statusCode, 400);
+  assert.equal(calls, 0);
+});
+
+test('Pro still returns 504 on a timeout (unchanged)', async () => {
+  xai.chat = async () => timeout();
+  const res = fakeRes();
+  await rewrite(fakeReq({ prompt: 'x', tier: 'pro', answers: [] }), res);
+  assert.equal(res.statusCode, 504);
 });
 
 test('stats count Rage Prompt runs and tests', () => {

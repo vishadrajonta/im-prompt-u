@@ -4,6 +4,7 @@ import { readText } from '../lib/files.js';
 import { checkRequest, userMessage } from '../lib/checks.js';
 import { notesBlock } from '../lib/prompt-files.js';
 import { sectionsFor, sectionsText } from '../lib/sections.js';
+import { readJson, withFallback, localQuestions, RAGE_QUESTIONS_MAIN_MS, RAGE_QUESTIONS_FAST_MS } from '../lib/rage-safe.js';
 
 // Standard: few, quick questions. Pro: a full interview with the main model.
 // Rage Prompt: a shorter interview about domain, references, feel and limits.
@@ -60,6 +61,32 @@ export default async function handler(req, res) {
   const system = [readText('prompts', rules), notesBlock(), sectionsText(tier)].join('\n\n');
 
   const start = Date.now();
+
+  // Rage Prompt: main model, then fast model, then local questions. Always 200 after the checks above.
+  if (tier === 'rage') {
+    const sections = sectionsFor('rage');
+    let outcome;
+    try {
+      outcome = await withFallback(async (m, ms) => {
+      const reply = await xai.chat({ model: m, system, user: userMessage(req.body.prompt), schema: schemaFor('rage'), maxTokens, timeoutMs: ms, lenient: true });
+      const data = reply.data && typeof reply.data === 'object' ? reply.data : readJson(reply.text);
+      const list = Array.isArray(data) ? data : data?.questions;
+      if (!Array.isArray(list)) return null;
+      // keep only well-formed questions, and fill in missing fields
+      const questions = list
+        .filter((q) => q && typeof q.question === 'string' && q.question.trim())
+        .map((q) => ({ section: q.section in sections ? q.section : 'goal', question: q.question, options: Array.isArray(q.options) ? q.options.filter((o) => typeof o === 'string') : [] }));
+      if (questions.length === 0) return null;
+      const covered = [...new Set(Array.isArray(data?.covered) ? data.covered : [])].filter((id) => id in sections);
+      return { questions: cleanQuestions(questions, 'rage'), covered };
+      }, RAGE_QUESTIONS_MAIN_MS, RAGE_QUESTIONS_FAST_MS);
+    } catch { outcome = { result: null }; }
+    if (outcome.result) return res.status(200).json({ ...outcome.result, model: outcome.model, ms: Date.now() - start });
+    let fallbackQuestions;
+    try { fallbackQuestions = localQuestions(); } catch { fallbackQuestions = []; }
+    return res.status(200).json({ questions: fallbackQuestions, covered: [], fallback: 'local', ms: Date.now() - start });
+  }
+
   try {
     const { data } = await xai.chat({ model, system, user: userMessage(req.body.prompt), schema: schemaFor(tier), maxTokens, timeoutMs });
     const sections = sectionsFor(tier);

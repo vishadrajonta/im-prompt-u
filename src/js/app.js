@@ -39,7 +39,12 @@ async function callApi(path, body) {
     await askPasscode('That passcode is wrong. Try again.');
     return callApi(path, body);
   }
-  const data = await res.json().catch(() => ({}));
+  // a reply that is not JSON (for example an HTML error page) becomes a clear message
+  const data = await res.json().catch(() => null);
+  if (data === null || typeof data !== 'object') {
+    if (res.ok) throw new Error('The server sent an unreadable reply. Try again.');
+    throw new Error(`Request failed (${res.status}). Try again.`);
+  }
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
   data.seconds = (performance.now() - start) / 1000;
   return data;
@@ -164,7 +169,7 @@ function renderQuestions() {
 function optionChips(q, onPick) {
   const chips = document.createElement('div');
   chips.className = 'chips';
-  q.options.forEach((option, i) => {
+  (Array.isArray(q.options) ? q.options : []).forEach((option, i) => {
     const chip = document.createElement('button');
     chip.className = 'chip';
     chip.innerHTML = `<span class="letter">${'ABCDE'[i]}</span>`;
@@ -256,7 +261,9 @@ async function improve() {
     // Standard, Pro and Rage Prompt all start with questions
     $('result').hidden = true;
     const data = await withTimer(improveBtn, 'Improving…', isSlow(tier), () => callApi('/api/questions', { prompt, tier }));
-    run = { prompt, tier, questions: data.questions, covered: data.covered || [], picks: {}, questionSeconds: data.seconds };
+    // keep only questions with text, and make sure options is always a list
+    const list = Array.isArray(data.questions) ? data.questions : [];
+    run = { prompt, tier, questions: list.filter((q) => q && typeof q.question === 'string').map((q) => ({ ...q, options: Array.isArray(q.options) ? q.options : [] })), covered: data.covered || [], picks: {}, questionSeconds: data.seconds };
     if (shouldBuildNow(run.questions)) await build();
     else renderQuestions();
   } catch (err) {
@@ -276,7 +283,9 @@ async function build() {
     const answers = pro ? proAnswersToSend(run.questions, run.picks) : answersToSend(run.questions, run.picks);
     const data = await withTimer(buildBtn, 'Building…', pro, () => callApi('/api/rewrite', { prompt: run.prompt, tier: run.tier, answers }));
     let meta = `Questions ${run.questionSeconds.toFixed(1)} s · Build ${data.seconds.toFixed(1)} s`;
-    if (pro) meta += ` · ${data.tokens.toLocaleString('en-US')} tokens`;
+    if (pro && typeof data.tokens === 'number') meta += ` · ${data.tokens.toLocaleString('en-US')} tokens`;
+    // Rage Prompt fell back to a spec built on the site, because the AI models did not answer
+    if (data.fallback === 'local') meta += ' · built on the site (the AI did not answer)';
     showResult(run.prompt, data, meta);
     current.recordId = saveRecord({
       tier: run.tier,
