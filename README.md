@@ -5,9 +5,19 @@ Web Advanced final project, Fall 2026. Built by Vishad Onta.
 
 **Live site:** LIVE_URL_GOES_HERE (not published yet)
 
-**What it does:** you paste a rough prompt and pick **Standard** (fast, 3 questions) or **Pro** (a longer
-interview, up to 10 questions, and a full spec; can take up to 2 minutes). Grok asks questions,
-then writes a clearer prompt. A **Test** button sends the old and the new prompt to Grok side by side.
+**What it does:** you paste a rough prompt and pick one of three tiers:
+
+- **Standard**: fast, 3 questions, then a clearer prompt.
+- **Pro**: a longer interview (up to 10 questions) and a full spec. Can take up to 2 minutes.
+- **Rage Prompt**: up to 6 questions, then a very long, structured spec in the spirit of "rage prompting":
+  GOAL, REFERENCES, KEYWORDS BY AREA (dense, real technical terms grouped by area), REQUIREMENTS,
+  FEEL AND QUALITY BAR, LIMITS, CHECKS (SHOW PROOF), REPORT and ASSUMPTIONS. Can take up to 2 minutes.
+  It has automatic fallback protection, so it still returns a usable result if the AI misbehaves:
+  messy or cut-off replies are recovered, a failed or slow main model is retried with the fast model,
+  and if both models fail the site builds the questions or spec itself (the result line then says
+  "built on the site").
+
+Grok asks questions, then writes a clearer prompt. A **Test** button sends the old and the new prompt to Grok side by side.
 
 ---
 
@@ -25,7 +35,7 @@ No global installs are needed. Gulp is installed inside the project.
 
 ### 2. Get the code and install the packages
 
-    cd path/to/prompt-improver
+    cd path/to/im-prompt-u
     npm install
 
 ### 3. Get an xAI API key
@@ -77,13 +87,13 @@ Other commands:
 | `npm start` | build + run with live reload on http://localhost:3000 (same as `gulp`) |
 | `npm run build` | build only (Sass to `dist/css`, ES6 modules to `dist/js`) |
 | `npm run serve` | run the server without gulp (run `npm run build` once first) |
-| `npm test` | run the 50 tests |
+| `npm test` | run the 56 tests |
 
 ### 6. Run the tests
 
     npm test
 
-All 50 should pass. The tests replace the xAI call with a fake one, so they never use the key and never cost anything.
+All 56 should pass. The tests replace the xAI call with a fake one, so they never use the key and never cost anything.
 
 ---
 
@@ -114,13 +124,16 @@ All 50 should pass. The tests replace the xAI call with a fake one, so they neve
 - `src/js/diff.js`: word-level diff, no page code
 - `src/js/logic.js`: page logic with no DOM code (which answers to send, Pro groups)
 - `src/js/stats.js`: test order and teaching stats, no page code
-- `api/questions.js`: Standard questions (fast model, up to 3) and the Pro interview (main model, up to 10)
-- `api/rewrite.js`: Standard and Pro rewrites
+- `api/questions.js`: Standard questions (fast model, up to 3), the Pro interview (main model, up to 10) and Rage Prompt questions (up to 6)
+- `api/rewrite.js`: Standard, Pro and Rage Prompt rewrites
 - `api/run.js`: side-by-side test, sends one prompt to the main model with no system message
 - `lib/xai.js`: the only code that calls xAI (adds the key on the server)
 - `lib/config.js`: `FAST_MODEL` and `MAIN_MODEL`
 - `lib/files.js`: reads `/prompts` and `/examples` files from the project folder
 - `lib/checks.js`: passcode and length checks that every function shares
+- `lib/rage-safe.js`: Rage Prompt's fallback protection (recover messy replies, retry with the fast model, build a local result as a last resort)
+- `lib/strip-notes.js`: removes leaked prompting notes from the output
+- `lib/prompt-files.js`: picks the prompt files for each tier
 - `lib/sections.js`: the section ids (goal, audience, and so on, plus the Pro-only ones)
 - `prompts/*.md`: the instructions sent to Grok
 - `examples/pro-example.txt`: a style example for Pro
