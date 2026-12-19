@@ -3,7 +3,7 @@
 A website that turns a rough prompt into a better one with the xAI API (Grok).
 Web Advanced final project, Fall 2026. Built by Vishad Onta.
 
-**Live site:** https://im-prompt-u-psi.vercel.app/ (not published yet)
+**Live site:** https://im-prompt-u-psi.vercel.app/
 
 **What it does:** you paste a rough prompt and pick one of three tiers:
 
